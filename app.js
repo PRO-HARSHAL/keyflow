@@ -97,7 +97,7 @@ function reset() {
   drillIndex = 0;
   passage.replaceChildren();
   addWords();
-  area.scrollTop = 0;
+  passage.style.transform = '';
   letters[0].className = 'cursor';
   display(0);
   dashboard();
@@ -177,7 +177,8 @@ input.oninput = () => {
   const cursor = letters[typed.length];
   cursor.className = 'cursor';
   const line = parseFloat(getComputedStyle(area).lineHeight);
-  area.scrollTop = cursor.offsetTop - letters[0].offsetTop - line;
+  const shift = Math.max(0, cursor.offsetTop - letters[0].offsetTop - line);
+  passage.style.transform = `translateY(-${shift}px)`;
   tick();
 };
 
