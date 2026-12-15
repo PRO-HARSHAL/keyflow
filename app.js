@@ -1,357 +1,463 @@
-const get = id => document.getElementById(id);
-const input = get('entry'), area = get('area'), passage = get('passage');
-const letters = passage.getElementsByTagName('em');
+const get = id => document.getElementById(id)
+const view = window.visualViewport
+const input = get('entry')
+const area = get('area')
+const passage = get('passage')
+const letters = passage.getElementsByTagName('em')
 
-const words = `the sun rises over a quiet lake as morning light fills each room we can
-learn new things every day with small steps keep your eyes on this line and let both
-hands move at their own pace from here you will find more time to think about what
-comes next soft wind blows through tall trees along an old path home birds fly across
-blue skies while friends play music near water jump quick brown fox zebra garden
-bright calm river world words space book write build dream focus work type simple
-kind start again practice makes better never give up just take one deep breath
-before you begin`.split(/\s+/);
+let duration, mixed, timer, start
+let typed, correct, hits, attempts, missed
+let drill = []
+let keyIndex, remaining
 
-const usedPassages = new Set();
-const sessionScores = [];
-const scorePrefix = 'keyflowScore:';
-const isScore = key => key === 'keyflowScores' || key.startsWith(scorePrefix);
-const warn = message => get('warning').textContent = message;
-let duration = parseInt(get('modes').querySelector('[aria-pressed=true]').textContent);
-let mixed = false, drillIndex = 0;
-let practiceKeys = [], scores = [];
-let typed, missed, attempts, hits, correct, start, timer;
-
-// Each test gets a separate key so tabs can't overwrite one another.
-function save(key, value) {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch { warn('Changes could only be saved for this session.'); }
-}
-function validScore(run) {
-  return run && [15, 30, 60].includes(run.duration) &&
-    Number.isFinite(run.date) && Math.abs(run.date) <= 8.64e15 &&
-    Number.isFinite(run.wpm) && run.wpm >= 0 &&
-    Number.isFinite(run.accuracy) && run.accuracy >= 0 && run.accuracy <= 100 &&
-    (run.mixed === undefined || typeof run.mixed === 'boolean') &&
-    (run.practice === undefined || typeof run.practice === 'boolean') &&
-    run.missed && typeof run.missed === 'object' && !Array.isArray(run.missed) &&
-    Object.entries(run.missed).every(([key, count]) =>
-      key.length === 1 && Number.isSafeInteger(count) && count > 0);
-}
-function readScores() {
-  const runs = sessionScores.slice();
-  try {
-    for (const key of Object.keys(localStorage).filter(isScore)) {
-      let saved;
-      try { saved = JSON.parse(localStorage.getItem(key)); }
-      catch { saved = null; }
-      // Old scores are stored together, new ones individually.
-      const list = key === 'keyflowScores' && Array.isArray(saved) ? saved : [saved];
-      for (const run of list) {
-        if (validScore(run)) runs.push(run);
-        else warn('Skipped damaged scores.');
-      }
-    }
-  } catch { warn('Could not load saved scores.'); }
-  return runs.sort((a, b) => a.date - b.date);
-}
-function recordScore(run) {
-  const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
-  if (!save(scorePrefix + id, JSON.stringify(run))) sessionScores.push(run);
-  scores.push(run);
+function show(id, text) {
+  get(id).textContent = text
 }
 
-function append(parent, tag, text = '', first = false) {
-  const element = document.createElement(tag);
-  element.textContent = text;
-  parent.insertBefore(element, first ? parent.firstChild : null);
-  return element;
+function add(parent, tag, text = '', first = false) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  if (first) parent.prepend(node)
+  else parent.append(node)
+  return node
 }
 
-const pick = list => list[Math.floor(Math.random() * list.length)];
+function count(map, key, amount = 1) {
+  map[key] = (map[key] || 0) + amount
+}
+
+// Passage generation
+
+const words = `the sun rises over a quiet lake as morning light fills each
+room we can learn new things every day with small steps keep your eyes on this
+line and let both hands move at their own pace from here you will find more
+time to think about what comes next soft wind blows through tall trees along
+an old path home birds fly across blue skies while friends play music near
+water jump quick brown fox zebra garden bright calm river world words space
+book write build dream focus work type simple kind start again practice makes
+better never give up just take one deep breath before you begin`.split(/\s+/)
+
+const pick = list => list[Math.floor(Math.random() * list.length)]
+
 function nextPassage() {
-  if (usedPassages.size === passages.length) usedPassages.clear();
-  const fresh = passages.filter(text => !usedPassages.has(text));
-  const key = practiceKeys[drillIndex];
-  if (key) drillIndex = (drillIndex + 1) % practiceKeys.length;
-  const matches = key ? fresh.filter(text => text.includes(key)) : fresh;
-  const text = pick(matches.length ? matches : fresh);
-  usedPassages.add(text);
-  return text;
+  if (!remaining.length) remaining = passages
+  const key = drill[keyIndex] || ''
+  if (key) keyIndex = (keyIndex + 1) % drill.length
+
+  const matches = remaining.filter(text => text.includes(key))
+  const text = pick(matches.length ? matches : remaining)
+  remaining = remaining.filter(item => item !== text)
+  return text
 }
+
 function addWords() {
-  const batch = [];
+  const batch = []
   if (mixed) {
-    while (batch.length < 60) batch.push(...nextPassage().split(' '));
+    while (batch.length < 60) batch.push(...nextPassage().split(' '))
   } else {
-    const spaces = practiceKeys.includes(' ');
-    const focused = words.filter(word => practiceKeys.some(key =>
+    const focused = words.filter(word => drill.some(key =>
       key === ' ' ? word.length <= 3 : word.includes(key)
-    ));
+    ))
+    const spaces = drill.includes(' ')
     while (batch.length < 60) {
-      const drill = focused.length && (spaces || Math.random() < 0.8);
-      batch.push(pick(drill ? focused : words));
+      const focus = focused.length && (spaces || Math.random() < 0.8)
+      batch.push(pick(focus ? focused : words))
     }
   }
+
   for (const word of batch) {
-    const group = append(passage, 'span');
-    for (const char of word + ' ') append(group, 'em', char);
+    const group = add(passage, 'span')
+    for (const char of word + ' ') add(group, 'em', char)
   }
 }
+
+// Typing test
+
+const focusInput = () => input.focus({ preventScroll: true })
 
 function reset() {
-  clearInterval(timer);
-  start = null;
-  correct = hits = attempts = drillIndex = 0;
-  missed = {};
-  input.value = typed = '';
-  area.hidden = false;
-  get('result').textContent = '';
-  usedPassages.clear();
-  passage.replaceChildren();
-  addWords();
-  positionPassage();
-  display(0);
-  dashboard();
-  input.focus({ preventScroll: true });
-  showHint();
-}
-function showHint() {
-  let hint = mixed ? 'Match capitals, numbers and punctuation' : 'Start typing to begin';
-  if (area.hidden) hint = 'Test complete';
-  else if (document.activeElement !== input) hint = 'Click the passage to focus';
-  else if (start !== null) hint = 'Keep typing · Backspace to correct';
-  else if (practiceKeys.length) hint = 'Start typing to practise ' + labels(practiceKeys);
-  get('hint').textContent = hint;
+  clearInterval(timer)
+  start = null
+  correct = hits = attempts = keyIndex = 0
+  missed = {}
+  remaining = []
+  input.value = typed = ''
+  area.hidden = false
+  show('result', '')
+  passage.replaceChildren()
+  addWords()
+  moveCursor()
+  tick()
+  dashboard()
+  focusInput()
+  updateHint()
 }
 
-function display(seconds) {
-  const wpm = seconds ? Math.round(correct / 5 * 60 / seconds) : 0;
-  const percent = attempts ? 100 * hits / attempts : 0;
-  let accuracy = Math.round(percent);
-  if (hits < attempts && accuracy === 100) accuracy = Math.min(99.9, Math.round(percent * 10) / 10);
-  get('clock').textContent = Math.ceil(duration - seconds);
-  get('speed').textContent = wpm;
-  get('accuracy').textContent = attempts ? accuracy : '—';
-  return { wpm, accuracy, correct };
+function hint() {
+  if (area.hidden) return 'Test complete'
+  if (document.activeElement !== input) return 'Click the passage to focus'
+  if (start !== null) return 'Keep typing · Backspace to correct'
+  if (drill.length) return 'Start typing to practise ' + labels(drill)
+  if (mixed) return 'Match capitals, numbers and punctuation'
+  return 'Start typing to begin'
 }
+
+const updateHint = () => show('hint', hint())
+
+function elapsed() {
+  return start === null ? 0 : (performance.now() - start) / 1000
+}
+
 function tick() {
-  if (start === null || area.hidden) return;
-  const elapsed = (performance.now() - start) / 1000;
-  const stats = display(Math.min(duration, elapsed));
-  if (elapsed < duration) return;
+  if (area.hidden) return
+  const seconds = Math.min(duration, elapsed())
+  const wpm = seconds ? Math.round(correct / 5 * 60 / seconds) : 0
+  const percent = attempts ? 100 * hits / attempts : 0
+  let accuracy = Math.round(percent)
+  if (hits < attempts && accuracy === 100) {
+    accuracy = Math.min(99.9, Math.round(percent * 10) / 10)
+  }
 
-  clearInterval(timer);
-  area.hidden = true;
-  const practice = practiceKeys.length > 0;
-  recordScore({ ...stats, duration, mixed, missed, practice, date: Date.now() });
-  const title = practice ? 'Drill complete!' : 'Time’s up!';
-  get('result').textContent = `${title} ${scoreLabel(stats)} accuracy. ` +
-    `${stats.correct} correct characters. ${topKeys(missed)}`;
-  showHint();
-  dashboard();
+  show('clock', Math.ceil(duration - seconds))
+  show('speed', wpm)
+  show('accuracy', attempts ? accuracy : '—')
+  if (seconds === duration) finish({ wpm, accuracy, correct })
 }
 
-function positionPassage() {
-  if (area.hidden) return;
-  const cursor = letters[typed.length];
-  cursor.className = 'cursor';
-  const line = parseFloat(getComputedStyle(area).lineHeight);
-  const shift = Math.max(0, cursor.offsetTop - letters[0].offsetTop - line);
-  passage.style.transform = `translateY(-${shift}px)`;
+function finish(stats) {
+  clearInterval(timer)
+  area.hidden = true
+  const practice = drill.length > 0
+  record({ ...stats, duration, mixed, missed, practice, date: Date.now() })
+
+  const title = practice ? 'Drill complete!' : 'Time’s up!'
+  show('result', `${title} ${scoreLabel(stats)} accuracy. ` +
+    `${correct} correct characters. ${topKeys(missed)}`)
+  updateHint()
+  dashboard()
 }
-function revealPassage() {
-  if (area.hidden || document.activeElement !== input) return;
-  const top = window.visualViewport?.offsetTop ?? 0;
-  const bottom = top + (window.visualViewport?.height ?? innerHeight);
-  if (get('clock').getBoundingClientRect().top < top || area.getBoundingClientRect().bottom > bottom) {
-    area.scrollIntoView({ block: 'center' });
+
+function moveCursor() {
+  if (area.hidden) return
+  const cursor = letters[typed.length]
+  cursor.className = 'cursor'
+  const line = parseFloat(getComputedStyle(area).lineHeight)
+  const shift = Math.max(0, cursor.offsetTop - letters[0].offsetTop - line)
+  passage.style.transform = `translateY(-${shift}px)`
+}
+
+function keepInView() {
+  if (area.hidden || document.activeElement !== input) return
+  const top = view?.offsetTop ?? 0
+  const bottom = top + (view?.height ?? innerHeight)
+  if (get('clock').getBoundingClientRect().top < top ||
+      area.getBoundingClientRect().bottom > bottom) {
+    area.scrollIntoView({ block: 'center' })
   }
 }
 
-function countKey(counts, key, amount = 1) {
-  counts[key] = (counts[key] || 0) + amount;
+function typeLetter(letter, key) {
+  if (start === null) {
+    start = performance.now()
+    timer = setInterval(tick, 100)
+    updateHint()
+  }
+
+  attempts++
+  if (key === letter.textContent) {
+    letter.className = 'right'
+    correct++
+    hits++
+  } else {
+    letter.className = 'wrong'
+    count(missed, letter.textContent)
+  }
 }
 
 input.oninput = () => {
-  tick();
-  const value = input.value;
-  const index = typed.length;
-  if (area.hidden || value === typed) return;
+  if (elapsed() >= duration) return tick()
+  const value = input.value
+  const index = typed.length
+  if (area.hidden || value === typed) return
 
   if (typed.startsWith(value)) {
-    // Deleting a word removes its WPM credit but keeps the attempts.
+    // Backspace reduces WPM credit, but keeps the attempt.
     for (let i = value.length; i <= index; i++) {
-      if (letters[i].className === 'right') correct--;
-      letters[i].className = '';
+      if (letters[i].className === 'right') correct--
+      letters[i].className = ''
     }
   } else if (value.startsWith(typed) && value.length === index + 1) {
-    if (start === null) {
-      start = performance.now();
-      timer = setInterval(tick, 100);
-      showHint();
-    }
-    const expected = letters[index].textContent;
-    const right = value[index] === expected;
-    letters[index].className = right ? 'right' : 'wrong';
-    attempts++;
-    if (right) { correct++; hits++; }
-    else countKey(missed, expected);
+    typeLetter(letters[index], value[index])
   } else {
-    input.value = typed;
-    return;
+    input.value = typed
+    return
   }
-  typed = value;
-  if (letters.length - typed.length < 80) addWords();
-  positionPassage();
-  tick();
-};
 
-const scoreLabel = run => `${run.wpm} WPM · ${run.accuracy}%`;
-const keyLabel = key => key === ' ' ? 'Space' : key;
-const labels = keys => keys.map(keyLabel).join(', ');
-const weakest = counts => Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3);
+  typed = value
+  if (letters.length - typed.length < 80) addWords()
+  moveCursor()
+  tick()
+}
+
+// Saved results
+
+const warn = message => show('warning', message)
+const unsaved = []
+const prefix = 'keyflowScore:'
+const legacy = 'keyflowScores'
+const isScore = key => key === legacy || key.startsWith(prefix)
+let scores
+
+function save(key, value) {
+  try {
+    localStorage.setItem(key, value)
+    return true
+  } catch {
+    warn('Changes could only be saved for this session.')
+    return false
+  }
+}
+
+function validScore(run) {
+  if (!run) return false
+  const { duration, date, wpm, accuracy, missed,
+    mixed = false, practice = false } = run
+  return [15, 30, 60].includes(duration) &&
+    [date, wpm, accuracy].every(Number.isFinite) &&
+    Math.abs(date) <= 8.64e15 && wpm >= 0 && accuracy >= 0 && accuracy <= 100 &&
+    typeof mixed === 'boolean' && typeof practice === 'boolean' &&
+    missed && typeof missed === 'object' && !Array.isArray(missed) &&
+    Object.entries(missed).every(([key, n]) =>
+      key.length === 1 && Number.isSafeInteger(n) && n > 0)
+}
+
+function readScores() {
+  const runs = unsaved.slice()
+  try {
+    for (const key of Object.keys(localStorage).filter(isScore)) {
+      let saved
+      try {
+        saved = JSON.parse(localStorage.getItem(key))
+      } catch {
+        saved = null
+      }
+
+      const old = key === legacy && Array.isArray(saved)
+      for (const run of old ? saved : [saved]) {
+        if (validScore(run)) runs.push(run)
+        else warn('Skipped damaged scores.')
+      }
+    }
+  } catch {
+    warn('Could not load saved scores.')
+  }
+  return runs.sort((a, b) => a.date - b.date)
+}
+
+function record(run) {
+  // Each tab saves to a unique key.
+  const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  if (!save(prefix + id, JSON.stringify(run))) unsaved.push(run)
+  scores.push(run)
+}
+
+window.onstorage = ({ key }) => {
+  if (key !== null && !isScore(key)) return
+  scores = readScores()
+  dashboard()
+}
+
+// Progress and practice
+
+const scoreLabel = run => `${run.wpm} WPM · ${run.accuracy}%`
+const keyLabel = key => key === ' ' ? 'Space' : key
+const labels = keys => keys.map(keyLabel).join(', ')
+
+function weakest(counts) {
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3)
+}
+
 function topKeys(counts, keys = weakest(counts)) {
-  if (!keys.length) return 'No missed keys.';
-  return 'Most missed · ' + keys.map(k => `${keyLabel(k)} ×${counts[k]}`).join(', ');
+  if (!keys.length) return 'No missed keys.'
+  const list = keys.map(key => `${keyLabel(key)} ×${counts[key]}`)
+  return 'Most missed · ' + list.join(', ')
 }
 
 function dashboard() {
-  const history = get('history');
-  history.replaceChildren();
-  const counts = {}, speeds = [];
+  const history = get('history')
+  history.replaceChildren()
+  const counts = {}
+  const speeds = []
+
   for (const run of scores) {
-    if (run.duration !== duration || Boolean(run.mixed) !== mixed) continue;
-    const date = new Date(run.date).toLocaleString();
-    append(history, 'div', `${date} · ${scoreLabel(run)}${run.practice ? ' · Drill' : ''}`, true);
-    if (run.practice) continue;
-    speeds.push(run.wpm);
-    for (const key in run.missed) countKey(counts, key, run.missed[key]);
+    if (run.duration !== duration || Boolean(run.mixed) !== mixed) continue
+    const date = new Date(run.date).toLocaleString()
+    const tag = run.practice ? ' · Drill' : ''
+    add(history, 'div', `${date} · ${scoreLabel(run)}${tag}`, true)
+    if (run.practice) continue
+
+    speeds.push(run.wpm)
+    for (const key in run.missed) count(counts, key, run.missed[key])
   }
-  const best = Math.max(0, ...speeds);
-  get('best').textContent = `${duration}s · ${speeds.length} tests · Best ${best} WPM`;
-  const keys = weakest(counts);
-  get('misses').textContent = speeds.length ? topKeys(counts, keys) : 'Darker red marks more frequent mistakes.';
-  showPractice(keys);
-  showKeyboard(counts);
-  showChart(speeds.slice(-20));
-}
-function showPractice(keys) {
-  const drill = get('practice');
-  const active = practiceKeys.length > 0;
-  drill.disabled = !active && !keys.length;
-  drill.textContent = active ? 'Return to standard test' : 'Practise weak keys';
-  let hint = 'Finish a test with a mistake to unlock practice.';
-  if (keys.length) hint = `Focus on ${labels(keys)}.`;
-  if (active) hint = `Drill: ${labels(practiceKeys)}. Standard rankings stay separate.`;
-  get('practiceInfo').textContent = hint;
-  drill.onclick = () => {
-    practiceKeys = active ? [] : keys;
-    reset();
-    revealPassage();
-  };
+
+  const best = Math.max(0, ...speeds)
+  const keys = weakest(counts)
+  show('best', `${duration}s · ${speeds.length} tests · Best ${best} WPM`)
+  show('misses', speeds.length ? topKeys(counts, keys) :
+    'Darker red marks more frequent mistakes.')
+  showDrill(keys)
+  drawKeys(counts)
+  drawChart(speeds.slice(-20))
 }
 
-function showKeyboard(counts) {
-  const keyboard = get('keyboard');
-  keyboard.replaceChildren();
-  const totals = {};
-  for (const key in counts) countKey(totals, key.toLowerCase(), counts[key]);
-  const peak = Math.max(1, ...Object.values(totals));
-  const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-  const layout = mixed ? ['1234567890', ...rows, ",.'?!:%-", ' '] : [...rows, ' '];
-  for (const row of layout) {
-    const group = append(keyboard, 'div');
+function showDrill(keys) {
+  const button = get('practice')
+  const active = drill.length > 0
+  button.disabled = !active && !keys.length
+  button.textContent = active ? 'Return to standard test' : 'Practise weak keys'
+
+  let hint = 'Finish a test with a mistake to unlock practice.'
+  if (keys.length) hint = `Focus on ${labels(keys)}.`
+  if (active) hint = `Drill: ${labels(drill)}. Standard rankings stay separate.`
+  show('practiceInfo', hint)
+
+  button.onclick = () => {
+    drill = active ? [] : keys
+    reset()
+    keepInView()
+  }
+}
+
+function drawKeys(counts) {
+  const keyboard = get('keyboard')
+  keyboard.replaceChildren()
+  const totals = {}
+  for (const key in counts) count(totals, key.toLowerCase(), counts[key])
+  const peak = Math.max(1, ...Object.values(totals))
+  const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
+  const layout = mixed ? ['1234567890', ...rows, ",.'?!:%-"] : rows
+
+  for (const row of [...layout, ' ']) {
+    const group = add(keyboard, 'div')
     for (const key of row) {
-      const tile = append(group, 'span', key === ' ' ? 'space' : key);
-      const misses = totals[key] || 0;
-      tile.title = `${tile.textContent} · ${misses} misses`;
-      if (misses) tile.style.background = `rgba(229,66,85,${0.22 + 0.57 * misses / peak})`;
+      const tile = add(group, 'span', key === ' ' ? 'space' : key)
+      const misses = totals[key] || 0
+      tile.title = `${tile.textContent} · ${misses} misses`
+      if (misses) {
+        const opacity = 0.22 + 0.57 * misses / peak
+        tile.style.background = `rgba(229,66,85,${opacity})`
+      }
     }
   }
 }
 
-function showChart(data) {
-  window.Chart?.getChart('chart')?.destroy();
-  get('plot').hidden = !data.length;
-  get('empty').hidden = Boolean(data.length);
-  if (!data.length) return;
-  const canvas = get('chart');
-  const color = getComputedStyle(document.body).getPropertyValue('--accent');
-  if (!window.Chart) return drawOffline(canvas, data, color);
-  const series = { label: 'WPM', data, borderColor: color, backgroundColor: color };
+function drawChart(data) {
+  window.Chart?.getChart('chart')?.destroy()
+  get('plot').hidden = !data.length
+  get('empty').hidden = Boolean(data.length)
+  if (!data.length) return
+  const canvas = get('chart')
+  const color = getComputedStyle(get('clock')).color
+  if (!window.Chart) return drawOffline(canvas, data, color)
+  const series = {
+    label: 'WPM', data, borderColor: color, backgroundColor: color
+  }
   new Chart(canvas, {
     type: 'line',
     data: { labels: data.map((_, i) => i + 1), datasets: [series] },
     options: {
-      maintainAspectRatio: false, plugins: { legend: { display: false } },
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
       scales: { y: { beginAtZero: true } }
     }
-  });
+  })
 }
+
 function drawOffline(canvas, data, color) {
-  canvas.width = 620;
-  canvas.height = 200;
-  const ctx = canvas.getContext('2d');
-  ctx.strokeStyle = ctx.fillStyle = color;
-  ctx.lineWidth = 3;
-  ctx.font = '18px Segoe UI';
-  ctx.textAlign = 'center';
-  const peak = Math.max(1, ...data);
+  canvas.width = 620
+  canvas.height = 200
+  const ctx = canvas.getContext('2d')
+  ctx.strokeStyle = ctx.fillStyle = color
+  ctx.lineWidth = 3
+  ctx.font = '18px Segoe UI'
+  ctx.textAlign = 'center'
+  const peak = Math.max(1, ...data)
   data.forEach((score, i) => {
-    const x = data.length === 1 ? 310 : 24 + i * 572 / (data.length - 1);
-    const y = 180 - 140 * score / peak;
-    ctx.lineTo(x, y);
-    ctx.fillRect(x - 4, y - 4, 8, 8);
-    ctx.fillText(score, x, y - 12);
-  });
-  ctx.stroke();
+    const x = data.length === 1 ? 310 : 24 + i * 572 / (data.length - 1)
+    const y = 180 - 140 * score / peak
+    ctx.lineTo(x, y)
+    ctx.fillRect(x - 4, y - 4, 8, 8)
+    ctx.fillText(score, x, y - 12)
+  })
+  ctx.stroke()
 }
 
-input.onpaste = input.ondrop = event => event.preventDefault();
+// Controls
+
+input.onpaste = input.ondrop = () => false
 input.onfocus = input.onclick = () => {
-  input.setSelectionRange(typed.length, typed.length);
-  showHint();
-};
-input.onblur = showHint;
-input.onkeydown = ({ key }) => !key.startsWith('Arrow') && key !== 'Home' && key !== 'End';
-document.onkeydown = event => { if (event.key === 'Escape') reset(); };
-get('restart').onclick = reset;
-
-get('modes').onclick = get('formats').onclick = event => {
-  const button = event.target;
-  if (button.tagName !== 'BUTTON') return;
-  for (const choice of event.currentTarget.children) choice.ariaPressed = choice === button;
-  if (event.currentTarget.id === 'modes') duration = parseInt(button.textContent);
-  else mixed = button.id === 'mixed';
-  practiceKeys = [];
-  reset();
-};
-
-window.onresize = () => { positionPassage(); revealPassage(); };
-window.visualViewport?.addEventListener('resize', revealPassage);
-window.onstorage = ({ key }) => {
-  if (key !== null && !isScore(key)) return;
-  scores = readScores();
-  dashboard();
-};
-
-const theme = get('theme');
-function setTheme(light) {
-  document.body.classList.toggle('light', light);
-  theme.textContent = light ? '☾ Dark' : '☀ Light';
+  input.setSelectionRange(typed.length, typed.length)
+  updateHint()
 }
-theme.onclick = () => {
-  const light = !document.body.classList.contains('light');
-  setTheme(light);
-  save('keyflowTheme', light ? 'light' : 'dark');
-  dashboard();
-  if (!area.hidden) input.focus({ preventScroll: true });
-};
+input.onblur = updateHint
+input.onkeydown = ({ key }) => {
+  return !key.startsWith('Arrow') && key !== 'Home' && key !== 'End'
+}
+document.onkeydown = event => {
+  if (event.key === 'Escape') reset()
+}
+get('restart').onclick = reset
 
-try { setTheme(localStorage.getItem('keyflowTheme') === 'light'); }
-catch { setTheme(false); warn('Could not load saved settings.'); }
-scores = readScores();
-get('charts').onload = dashboard;
-reset();
+function setupButtons(id, initial) {
+  const buttons = get(id).children
+
+  function select(button) {
+    for (const item of buttons) item.ariaPressed = item === button
+    if (id === 'modes') duration = parseInt(button.textContent)
+    else mixed = button.id === 'mixed'
+  }
+
+  select(buttons[initial])
+  for (const button of buttons) {
+    button.onclick = () => {
+      select(button)
+      drill = []
+      reset()
+    }
+  }
+}
+
+window.onresize = () => {
+  moveCursor()
+  keepInView()
+}
+view?.addEventListener('resize', keepInView)
+
+const theme = get('theme')
+let light = false
+
+function showTheme() {
+  document.body.classList.toggle('light', light)
+  theme.textContent = light ? '☾ Dark' : '☀ Light'
+}
+
+theme.onclick = () => {
+  light = !light
+  save('keyflowTheme', light ? 'light' : 'dark')
+  showTheme()
+  dashboard()
+  if (!area.hidden) focusInput()
+}
+
+try {
+  light = localStorage.getItem('keyflowTheme') === 'light'
+} catch {
+  warn('Could not load saved settings.')
+}
+
+showTheme()
+setupButtons('modes', 1)
+setupButtons('formats', 0)
+scores = readScores()
+get('charts').onload = dashboard
+reset()
