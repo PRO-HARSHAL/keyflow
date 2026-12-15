@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keyflow | Typing trainer</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="sentences.js"></script>
+  <script defer src="app.js"></script>
+  <script async id="charts" src="vendor/chart.umd.js"></script>
+</head>
+<body>
+<header>
+  <strong><i>⌨</i> keyflow</strong>
+  <button id="theme"></button>
+</header>
+
+<nav>
+  <h1>Typing studio</h1>
+  <div id="modes">
+    <button>15s</button><button>30s</button><button>60s</button>
+  </div>
+</nav>
+
+<main>
+  <div id="formats" role="group" aria-label="Passage type">
+    <button>Words</button>
+    <button id="mixed">Sentences</button>
+  </div>
+  <div class="stats">
+    <div><b id="clock"></b> sec</div>
+    <div><b id="speed"></b> wpm</div>
+    <div><b id="accuracy"></b> % accuracy</div>
+  </div>
+
+  <div id="area">
+    <div id="passage"></div>
+    <input id="entry" aria-label="Type the passage here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  </div>
+  <div id="result" role="status"></div>
+  <footer>
+    <span id="hint"></span>
+    <button id="restart">↻ Restart <kbd>Esc</kbd></button>
+  </footer>
+</main>
+
+<aside aria-labelledby="coach-title">
+  <div>
+    <h2 id="coach-title">Weak-key practice</h2>
+    <p id="practiceInfo"></p>
+  </div>
+  <button id="practice"></button>
+</aside>
+<p id="warning" role="alert"></p>
+
+<section>
+  <article>
+    <h2>Progress</h2>
+    <small id="best"></small>
+    <div id="plot"><canvas id="chart"></canvas></div>
+    <p id="empty">Finish a test to see your first score.</p>
+    <details>
+      <summary>Attempt history</summary>
+      <div id="history"></div>
+    </details>
+  </article>
+  <article>
+    <h2>Missed keys</h2>
+    <small id="misses"></small>
+    <div id="keyboard"></div>
+  </article>
+</section>
+</body>
+</html>
