@@ -12,15 +12,10 @@ body {
   background:radial-gradient(ellipse at top right,var(--key),transparent 55%),var(--bg);
   color:var(--ink);
   font:16px 'Segoe UI',sans-serif;
-  width:min(1040px,94%);
-  margin:auto;
-  padding:36px 0 28px;
+  width:min(1040px,94%); margin:auto; padding:36px 0 28px;
 }
 header, nav, aside, footer, .stats {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
 }
 header { border-bottom:1px solid var(--border); padding-bottom:18px; margin-bottom:24px }
 strong { font-size:26px; letter-spacing:-1px }
@@ -31,11 +26,8 @@ i, em { font-style:normal }
 footer, small, details, p, .stats { color:var(--muted); font-size:14px }
 
 button, #modes, kbd {
-  background:var(--key);
-  border:none;
-  border-radius:9px;
-  color:var(--ink);
-  font:inherit;
+  background:var(--key); color:var(--ink); font:inherit;
+  border:none; border-radius:9px;
 }
 button, summary { cursor:pointer }
 button { padding:9px 15px }
@@ -46,22 +38,16 @@ kbd { border:1px solid var(--muted); padding:1px 4px; font-size:12px }
 #formats { display:flex; gap:6px; margin-bottom:18px; font-size:14px }
 
 main, article, aside {
-  background:var(--panel);
-  border:1px solid var(--border);
-  border-radius:20px;
-  box-shadow:0 8px 25px #0001;
+  background:var(--panel); border:1px solid var(--border);
+  border-radius:20px; box-shadow:0 8px 25px #0001;
 }
 main, article { padding:clamp(14px,3vw,30px); min-width:0 }
 aside { margin-top:16px; padding:17px 22px; border-radius:16px; gap:12px }
 aside p { margin:0 }
 .stats { gap:5% }
 .stats div {
-  flex:1;
-  background:var(--bg);
-  border:1px solid var(--border);
-  border-radius:12px;
-  padding:10px clamp(7px,2vw,18px);
-  text-align:center;
+  flex:1; text-align:center; padding:10px clamp(7px,2vw,18px);
+  background:var(--bg); border:1px solid var(--border); border-radius:12px;
 }
 b { font-size:28px; color:var(--ink); font-variant-numeric:tabular-nums }
 
@@ -73,12 +59,8 @@ b { font-size:28px; color:var(--ink); font-variant-numeric:tabular-nums }
 .wrong { color:var(--bad); background:#ff556627; text-decoration:underline }
 #area:focus-within .cursor { box-shadow:inset 2px 0 var(--accent) }
 #result {
-  font-size:21px;
-  min-height:5em;
-  border-left:3px solid var(--accent);
-  padding:12px 18px;
-  background:var(--bg);
-  border-radius:0 12px 12px 0;
+  font-size:21px; min-height:5em; padding:12px 18px;
+  background:var(--bg); border-left:3px solid var(--accent); border-radius:0 12px 12px 0;
 }
 #warning:empty, #result:empty { display:none }
 footer { border-top:1px solid var(--key); padding-top:16px }

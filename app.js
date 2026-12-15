@@ -1,7 +1,5 @@
 const get = id => document.getElementById(id);
-const input = get('entry');
-const area = get('area');
-const passage = get('passage');
+const input = get('entry'), area = get('area'), passage = get('passage');
 const letters = passage.getElementsByTagName('em');
 
 const words = `the sun rises over a quiet lake as morning light fills each room we can
@@ -13,27 +11,23 @@ bright calm river world words space book write build dream focus work type simpl
 kind start again practice makes better never give up just take one deep breath
 before you begin`.split(/\s+/);
 
-let duration = 30;
-let mixed = false; // Keep the original mode flag for saved scores.
 const usedPassages = new Set();
-let drillIndex = 0;
-let practiceKeys = [];
-let scores = [];
-const scorePrefix = 'keyflowScore:';
 const sessionScores = [];
-let chart;
-let target, typed, missed, correct, attempts, hits, start, timer;
+const scorePrefix = 'keyflowScore:';
+const isScore = key => key === 'keyflowScores' || key.startsWith(scorePrefix);
+const warn = message => get('warning').textContent = message;
+let duration = parseInt(get('modes').querySelector('[aria-pressed=true]').textContent);
+let mixed = false, drillIndex = 0;
+let practiceKeys = [], scores = [];
+let typed, missed, attempts, hits, correct, start, timer;
 
+// Each test gets a separate key so tabs can't overwrite one another.
 function save(key, value) {
   try {
     localStorage.setItem(key, value);
     return true;
-  } catch {
-    get('warning').textContent = 'Changes could only be saved for this session.';
-    return false;
-  }
+  } catch { warn('Changes could only be saved for this session.'); }
 }
-
 function validScore(run) {
   return run && [15, 30, 60].includes(run.duration) &&
     Number.isFinite(run.date) && Math.abs(run.date) <= 8.64e15 &&
@@ -45,119 +39,84 @@ function validScore(run) {
     Object.entries(run.missed).every(([key, count]) =>
       key.length === 1 && Number.isSafeInteger(count) && count > 0);
 }
-
 function readScores() {
   const runs = sessionScores.slice();
   try {
-    for (const key of Object.keys(localStorage)) {
-      if (key !== 'keyflowScores' && !key.startsWith(scorePrefix)) continue;
+    for (const key of Object.keys(localStorage).filter(isScore)) {
       let saved;
-      try {
-        saved = JSON.parse(localStorage.getItem(key));
-      } catch {
-        saved = null;
-      }
-      // The original history is one array. New tests each have their own entry.
-      const entries = key === 'keyflowScores' && Array.isArray(saved) ? saved : [saved];
-      for (const run of entries) {
+      try { saved = JSON.parse(localStorage.getItem(key)); }
+      catch { saved = null; }
+      // Old scores are stored together, new ones individually.
+      const list = key === 'keyflowScores' && Array.isArray(saved) ? saved : [saved];
+      for (const run of list) {
         if (validScore(run)) runs.push(run);
-        else get('warning').textContent = 'Skipped damaged scores.';
+        else warn('Skipped damaged scores.');
       }
     }
-  } catch {
-    get('warning').textContent = 'Could not load saved scores.';
-  }
+  } catch { warn('Could not load saved scores.'); }
   return runs.sort((a, b) => a.date - b.date);
 }
-
 function recordScore(run) {
-  // Separate keys prevent simultaneous finishes in different tabs from overwriting each other.
   const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
   if (!save(scorePrefix + id, JSON.stringify(run))) sessionScores.push(run);
   scores.push(run);
 }
 
-window.addEventListener('storage', event => {
-  if (event.key !== null && event.key !== 'keyflowScores' && !event.key.startsWith(scorePrefix)) return;
-  scores = readScores();
-  dashboard();
-});
-
-function append(parent, tag, text = '') {
+function append(parent, tag, text = '', first = false) {
   const element = document.createElement(tag);
   element.textContent = text;
-  parent.append(element);
+  parent.insertBefore(element, first ? parent.firstChild : null);
   return element;
 }
 
-function pick(list) {
-  return list[Math.floor(Math.random() * list.length)];
-}
-
+const pick = list => list[Math.floor(Math.random() * list.length)];
 function nextPassage() {
-  const key = practiceKeys[drillIndex];
-  if (key) drillIndex = (drillIndex + 1) % practiceKeys.length;
-
-  // Use fresh passages first, even when a rare key has only one match.
   if (usedPassages.size === passages.length) usedPassages.clear();
   const fresh = passages.filter(text => !usedPassages.has(text));
+  const key = practiceKeys[drillIndex];
+  if (key) drillIndex = (drillIndex + 1) % practiceKeys.length;
   const matches = key ? fresh.filter(text => text.includes(key)) : fresh;
   const text = pick(matches.length ? matches : fresh);
   usedPassages.add(text);
   return text;
 }
-
-function nextBatch() {
-  if (mixed) {
-    const batch = [];
-    while (batch.length < 60) batch.push(...nextPassage().split(' '));
-    return batch;
-  }
-
-  // Short words give more chances to type spaces.
-  const spaces = practiceKeys.includes(' ');
-  const focused = words.filter(word => practiceKeys.some(key =>
-    key === ' ' ? word.length <= 3 : word.includes(key)
-  ));
-  return Array.from({ length: 60 }, () => {
-    const drill = focused.length && (spaces || Math.random() < 0.8);
-    return pick(drill ? focused : words);
-  });
-}
-
 function addWords() {
-  for (const word of nextBatch()) {
+  const batch = [];
+  if (mixed) {
+    while (batch.length < 60) batch.push(...nextPassage().split(' '));
+  } else {
+    const spaces = practiceKeys.includes(' ');
+    const focused = words.filter(word => practiceKeys.some(key =>
+      key === ' ' ? word.length <= 3 : word.includes(key)
+    ));
+    while (batch.length < 60) {
+      const drill = focused.length && (spaces || Math.random() < 0.8);
+      batch.push(pick(drill ? focused : words));
+    }
+  }
+  for (const word of batch) {
     const group = append(passage, 'span');
     for (const char of word + ' ') append(group, 'em', char);
-    target += word + ' ';
   }
 }
 
 function reset() {
   clearInterval(timer);
-  for (const choice of get('modes').children) {
-    choice.ariaPressed = parseInt(choice.textContent) === duration;
-  }
-  get('mixed').ariaPressed = mixed;
-  get('formats').firstElementChild.ariaPressed = !mixed;
   start = null;
-  correct = hits = attempts = 0;
+  correct = hits = attempts = drillIndex = 0;
   missed = {};
-  input.value = typed = target = '';
+  input.value = typed = '';
   area.hidden = false;
   get('result').textContent = '';
   usedPassages.clear();
-  drillIndex = 0;
   passage.replaceChildren();
   addWords();
-  passage.style.transform = '';
-  letters[0].className = 'cursor';
+  positionPassage();
   display(0);
   dashboard();
   input.focus({ preventScroll: true });
   showHint();
 }
-
 function showHint() {
   let hint = mixed ? 'Match capitals, numbers and punctuation' : 'Start typing to begin';
   if (area.hidden) hint = 'Test complete';
@@ -170,15 +129,13 @@ function showHint() {
 function display(seconds) {
   const wpm = seconds ? Math.round(correct / 5 * 60 / seconds) : 0;
   const percent = attempts ? 100 * hits / attempts : 0;
-  const accuracy = hits < attempts && percent >= 99.5
-    ? Math.min(99.9, Math.round(percent * 10) / 10)
-    : Math.round(percent);
+  let accuracy = Math.round(percent);
+  if (hits < attempts && accuracy === 100) accuracy = Math.min(99.9, Math.round(percent * 10) / 10);
   get('clock').textContent = Math.ceil(duration - seconds);
   get('speed').textContent = wpm;
   get('accuracy').textContent = attempts ? accuracy : '—';
   return { wpm, accuracy, correct };
 }
-
 function tick() {
   if (start === null || area.hidden) return;
   const elapsed = (performance.now() - start) / 1000;
@@ -190,19 +147,20 @@ function tick() {
   const practice = practiceKeys.length > 0;
   recordScore({ ...stats, duration, mixed, missed, practice, date: Date.now() });
   const title = practice ? 'Drill complete!' : 'Time’s up!';
-  get('result').textContent = `${title} ${stats.wpm} WPM · ${stats.accuracy}% accuracy. ` +
-    `${correct} correct characters. ${topKeys(missed)}`;
+  get('result').textContent = `${title} ${scoreLabel(stats)} accuracy. ` +
+    `${stats.correct} correct characters. ${topKeys(missed)}`;
   showHint();
   dashboard();
 }
 
 function positionPassage() {
   if (area.hidden) return;
+  const cursor = letters[typed.length];
+  cursor.className = 'cursor';
   const line = parseFloat(getComputedStyle(area).lineHeight);
-  const shift = Math.max(0, letters[typed.length].offsetTop - letters[0].offsetTop - line);
+  const shift = Math.max(0, cursor.offsetTop - letters[0].offsetTop - line);
   passage.style.transform = `translateY(-${shift}px)`;
 }
-
 function revealPassage() {
   if (area.hidden || document.activeElement !== input) return;
   const top = window.visualViewport?.offsetTop ?? 0;
@@ -212,24 +170,20 @@ function revealPassage() {
   }
 }
 
-window.addEventListener('resize', () => {
-  positionPassage();
-  revealPassage();
-});
-window.visualViewport?.addEventListener('resize', revealPassage);
+function countKey(counts, key, amount = 1) {
+  counts[key] = (counts[key] || 0) + amount;
+}
 
 input.oninput = () => {
   tick();
-  if (area.hidden) return;
   const value = input.value;
-  if (value === typed) return;
   const index = typed.length;
+  if (area.hidden || value === typed) return;
 
-  // Backspace and Ctrl+Backspace remove credit but keep the original attempts.
   if (typed.startsWith(value)) {
-    letters[index].className = '';
-    for (let i = value.length; i < index; i++) {
-      if (typed[i] === target[i]) correct--;
+    // Deleting a word removes its WPM credit but keeps the attempts.
+    for (let i = value.length; i <= index; i++) {
+      if (letters[i].className === 'right') correct--;
       letters[i].className = '';
     }
   } else if (value.startsWith(typed) && value.length === index + 1) {
@@ -238,34 +192,26 @@ input.oninput = () => {
       timer = setInterval(tick, 100);
       showHint();
     }
+    const expected = letters[index].textContent;
+    const right = value[index] === expected;
+    letters[index].className = right ? 'right' : 'wrong';
     attempts++;
-    const expected = target[index];
-    if (value[index] === expected) {
-      correct++;
-      hits++;
-      letters[index].className = 'right';
-    } else {
-      missed[expected] = (missed[expected] || 0) + 1;
-      letters[index].className = 'wrong';
-    }
+    if (right) { correct++; hits++; }
+    else countKey(missed, expected);
   } else {
     input.value = typed;
     return;
   }
   typed = value;
-  if (target.length - typed.length < 80) addWords();
-  letters[typed.length].className = 'cursor';
+  if (letters.length - typed.length < 80) addWords();
   positionPassage();
   tick();
 };
 
+const scoreLabel = run => `${run.wpm} WPM · ${run.accuracy}%`;
 const keyLabel = key => key === ' ' ? 'Space' : key;
 const labels = keys => keys.map(keyLabel).join(', ');
-
-function weakest(counts) {
-  return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3);
-}
-
+const weakest = counts => Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3);
 function topKeys(counts, keys = weakest(counts)) {
   if (!keys.length) return 'No missed keys.';
   return 'Most missed · ' + keys.map(k => `${keyLabel(k)} ×${counts[k]}`).join(', ');
@@ -274,20 +220,16 @@ function topKeys(counts, keys = weakest(counts)) {
 function dashboard() {
   const history = get('history');
   history.replaceChildren();
-  const counts = {};
-  const speeds = [];
-  let best = 0;
+  const counts = {}, speeds = [];
   for (const run of scores) {
     if (run.duration !== duration || Boolean(run.mixed) !== mixed) continue;
-    const row = document.createElement('div');
     const date = new Date(run.date).toLocaleString();
-    row.textContent = `${date} · ${run.wpm} WPM · ${run.accuracy}%${run.practice ? ' · Drill' : ''}`;
-    history.prepend(row);
+    append(history, 'div', `${date} · ${scoreLabel(run)}${run.practice ? ' · Drill' : ''}`, true);
     if (run.practice) continue;
     speeds.push(run.wpm);
-    best = Math.max(best, run.wpm);
-    for (const k in run.missed) counts[k] = (counts[k] || 0) + run.missed[k];
+    for (const key in run.missed) countKey(counts, key, run.missed[key]);
   }
+  const best = Math.max(0, ...speeds);
   get('best').textContent = `${duration}s · ${speeds.length} tests · Best ${best} WPM`;
   const keys = weakest(counts);
   get('misses').textContent = speeds.length ? topKeys(counts, keys) : 'Darker red marks more frequent mistakes.';
@@ -295,7 +237,6 @@ function dashboard() {
   showKeyboard(counts);
   showChart(speeds.slice(-20));
 }
-
 function showPractice(keys) {
   const drill = get('practice');
   const active = practiceKeys.length > 0;
@@ -315,19 +256,12 @@ function showPractice(keys) {
 function showKeyboard(counts) {
   const keyboard = get('keyboard');
   keyboard.replaceChildren();
-  // A and a share one physical key. Drills still use the exact character.
   const totals = {};
-  for (const char in counts) {
-    const key = char.toLowerCase();
-    totals[key] = (totals[key] || 0) + counts[char];
-  }
+  for (const key in counts) countKey(totals, key.toLowerCase(), counts[key]);
   const peak = Math.max(1, ...Object.values(totals));
   const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-  if (mixed) {
-    rows.unshift('1234567890');
-    rows.push(",.'?!:%-");
-  }
-  for (const row of [...rows, ' ']) {
+  const layout = mixed ? ['1234567890', ...rows, ",.'?!:%-", ' '] : [...rows, ' '];
+  for (const row of layout) {
     const group = append(keyboard, 'div');
     for (const key of row) {
       const tile = append(group, 'span', key === ' ' ? 'space' : key);
@@ -339,28 +273,23 @@ function showKeyboard(counts) {
 }
 
 function showChart(data) {
-  chart?.destroy();
-  chart = null;
+  window.Chart?.getChart('chart')?.destroy();
   get('plot').hidden = !data.length;
   get('empty').hidden = Boolean(data.length);
   if (!data.length) return;
   const canvas = get('chart');
   const color = getComputedStyle(document.body).getPropertyValue('--accent');
   if (!window.Chart) return drawOffline(canvas, data, color);
-  chart = new Chart(canvas, {
+  const series = { label: 'WPM', data, borderColor: color, backgroundColor: color };
+  new Chart(canvas, {
     type: 'line',
-    data: {
-      labels: data.map((_, i) => i + 1),
-      datasets: [{ label: 'WPM', data, borderColor: color, backgroundColor: color }]
-    },
+    data: { labels: data.map((_, i) => i + 1), datasets: [series] },
     options: {
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: { y: { beginAtZero: true } }
     }
   });
 }
-
 function drawOffline(canvas, data, color) {
   canvas.width = 620;
   canvas.height = 200;
@@ -386,30 +315,34 @@ input.onfocus = input.onclick = () => {
   showHint();
 };
 input.onblur = showHint;
-input.onkeydown = event => {
-  const key = event.key;
-  if (key.startsWith('Arrow') || key === 'Home' || key === 'End') event.preventDefault();
-};
-document.onkeydown = event => {
-  if (event.key === 'Escape') reset();
-};
+input.onkeydown = ({ key }) => !key.startsWith('Arrow') && key !== 'Home' && key !== 'End';
+document.onkeydown = event => { if (event.key === 'Escape') reset(); };
 get('restart').onclick = reset;
 
-for (const button of document.querySelectorAll('#formats button, #modes button')) {
-  button.onclick = () => {
-    if (button.parentElement.id === 'modes') duration = parseInt(button.textContent);
-    else mixed = button.id === 'mixed';
-    practiceKeys = [];
-    reset();
-  };
-}
+get('modes').onclick = get('formats').onclick = event => {
+  const button = event.target;
+  if (button.tagName !== 'BUTTON') return;
+  for (const choice of event.currentTarget.children) choice.ariaPressed = choice === button;
+  if (event.currentTarget.id === 'modes') duration = parseInt(button.textContent);
+  else mixed = button.id === 'mixed';
+  practiceKeys = [];
+  reset();
+};
 
+window.onresize = () => { positionPassage(); revealPassage(); };
+window.visualViewport?.addEventListener('resize', revealPassage);
+window.onstorage = ({ key }) => {
+  if (key !== null && !isScore(key)) return;
+  scores = readScores();
+  dashboard();
+};
+
+const theme = get('theme');
 function setTheme(light) {
   document.body.classList.toggle('light', light);
-  get('theme').textContent = light ? '☾ Dark' : '☀ Light';
+  theme.textContent = light ? '☾ Dark' : '☀ Light';
 }
-
-get('theme').onclick = () => {
+theme.onclick = () => {
   const light = !document.body.classList.contains('light');
   setTheme(light);
   save('keyflowTheme', light ? 'light' : 'dark');
@@ -417,12 +350,8 @@ get('theme').onclick = () => {
   if (!area.hidden) input.focus({ preventScroll: true });
 };
 
-try {
-  setTheme(localStorage.getItem('keyflowTheme') === 'light');
-} catch {
-  setTheme(false);
-  get('warning').textContent = 'Could not load saved settings.';
-}
+try { setTheme(localStorage.getItem('keyflowTheme') === 'light'); }
+catch { setTheme(false); warn('Could not load saved settings.'); }
 scores = readScores();
 get('charts').onload = dashboard;
 reset();
