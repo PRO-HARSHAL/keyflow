@@ -19,16 +19,69 @@ const usedPassages = new Set();
 let drillIndex = 0;
 let practiceKeys = [];
 let scores = [];
+const scorePrefix = 'keyflowScore:';
+const sessionScores = [];
 let chart;
 let target, typed, missed, correct, attempts, hits, start, timer;
 
 function save(key, value) {
   try {
     localStorage.setItem(key, value);
+    return true;
   } catch {
     get('warning').textContent = 'Changes could only be saved for this session.';
+    return false;
   }
 }
+
+function validScore(run) {
+  return run && [15, 30, 60].includes(run.duration) &&
+    Number.isFinite(run.date) && Math.abs(run.date) <= 8.64e15 &&
+    Number.isFinite(run.wpm) && run.wpm >= 0 &&
+    Number.isFinite(run.accuracy) && run.accuracy >= 0 && run.accuracy <= 100 &&
+    (run.mixed === undefined || typeof run.mixed === 'boolean') &&
+    (run.practice === undefined || typeof run.practice === 'boolean') &&
+    run.missed && typeof run.missed === 'object' && !Array.isArray(run.missed) &&
+    Object.entries(run.missed).every(([key, count]) =>
+      key.length === 1 && Number.isSafeInteger(count) && count > 0);
+}
+
+function readScores() {
+  const runs = sessionScores.slice();
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key !== 'keyflowScores' && !key.startsWith(scorePrefix)) continue;
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(key));
+      } catch {
+        saved = null;
+      }
+      // The original history is one array. New tests each have their own entry.
+      const entries = key === 'keyflowScores' && Array.isArray(saved) ? saved : [saved];
+      for (const run of entries) {
+        if (validScore(run)) runs.push(run);
+        else get('warning').textContent = 'Skipped damaged scores.';
+      }
+    }
+  } catch {
+    get('warning').textContent = 'Could not load saved scores.';
+  }
+  return runs.sort((a, b) => a.date - b.date);
+}
+
+function recordScore(run) {
+  // Separate keys prevent simultaneous finishes in different tabs from overwriting each other.
+  const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+  if (!save(scorePrefix + id, JSON.stringify(run))) sessionScores.push(run);
+  scores.push(run);
+}
+
+window.addEventListener('storage', event => {
+  if (event.key !== null && event.key !== 'keyflowScores' && !event.key.startsWith(scorePrefix)) return;
+  scores = readScores();
+  dashboard();
+});
 
 function append(parent, tag, text = '') {
   const element = document.createElement(tag);
@@ -116,7 +169,10 @@ function showHint() {
 
 function display(seconds) {
   const wpm = seconds ? Math.round(correct / 5 * 60 / seconds) : 0;
-  const accuracy = attempts ? Math.round(100 * hits / attempts) : 0;
+  const percent = attempts ? 100 * hits / attempts : 0;
+  const accuracy = hits < attempts && percent >= 99.5
+    ? Math.min(99.9, Math.round(percent * 10) / 10)
+    : Math.round(percent);
   get('clock').textContent = Math.ceil(duration - seconds);
   get('speed').textContent = wpm;
   get('accuracy').textContent = attempts ? accuracy : '—';
@@ -125,21 +181,42 @@ function display(seconds) {
 
 function tick() {
   if (start === null || area.hidden) return;
-  const elapsed = Math.max(0, (Date.now() - start) / 1000);
+  const elapsed = (performance.now() - start) / 1000;
   const stats = display(Math.min(duration, elapsed));
   if (elapsed < duration) return;
 
   clearInterval(timer);
   area.hidden = true;
   const practice = practiceKeys.length > 0;
-  scores.push({ ...stats, duration, mixed, missed, practice, date: Date.now() });
-  save('keyflowScores', JSON.stringify(scores));
+  recordScore({ ...stats, duration, mixed, missed, practice, date: Date.now() });
   const title = practice ? 'Drill complete!' : 'Time’s up!';
   get('result').textContent = `${title} ${stats.wpm} WPM · ${stats.accuracy}% accuracy. ` +
     `${correct} correct characters. ${topKeys(missed)}`;
   showHint();
   dashboard();
 }
+
+function positionPassage() {
+  if (area.hidden) return;
+  const line = parseFloat(getComputedStyle(area).lineHeight);
+  const shift = Math.max(0, letters[typed.length].offsetTop - letters[0].offsetTop - line);
+  passage.style.transform = `translateY(-${shift}px)`;
+}
+
+function revealPassage() {
+  if (area.hidden || document.activeElement !== input) return;
+  const top = window.visualViewport?.offsetTop ?? 0;
+  const bottom = top + (window.visualViewport?.height ?? innerHeight);
+  if (get('clock').getBoundingClientRect().top < top || area.getBoundingClientRect().bottom > bottom) {
+    area.scrollIntoView({ block: 'center' });
+  }
+}
+
+window.addEventListener('resize', () => {
+  positionPassage();
+  revealPassage();
+});
+window.visualViewport?.addEventListener('resize', revealPassage);
 
 input.oninput = () => {
   tick();
@@ -148,13 +225,16 @@ input.oninput = () => {
   if (value === typed) return;
   const index = typed.length;
 
-  // Backspace changes WPM but keeps the original attempt in accuracy.
-  if (value === typed.slice(0, -1)) {
-    if (typed[index - 1] === target[index - 1]) correct--;
+  // Backspace and Ctrl+Backspace remove credit but keep the original attempts.
+  if (typed.startsWith(value)) {
     letters[index].className = '';
+    for (let i = value.length; i < index; i++) {
+      if (typed[i] === target[i]) correct--;
+      letters[i].className = '';
+    }
   } else if (value.startsWith(typed) && value.length === index + 1) {
     if (start === null) {
-      start = Date.now();
+      start = performance.now();
       timer = setInterval(tick, 100);
       showHint();
     }
@@ -174,11 +254,8 @@ input.oninput = () => {
   }
   typed = value;
   if (target.length - typed.length < 80) addWords();
-  const cursor = letters[typed.length];
-  cursor.className = 'cursor';
-  const line = parseFloat(getComputedStyle(area).lineHeight);
-  const shift = Math.max(0, cursor.offsetTop - letters[0].offsetTop - line);
-  passage.style.transform = `translateY(-${shift}px)`;
+  letters[typed.length].className = 'cursor';
+  positionPassage();
   tick();
 };
 
@@ -231,6 +308,7 @@ function showPractice(keys) {
   drill.onclick = () => {
     practiceKeys = active ? [] : keys;
     reset();
+    revealPassage();
   };
 }
 
@@ -341,10 +419,10 @@ get('theme').onclick = () => {
 
 try {
   setTheme(localStorage.getItem('keyflowTheme') === 'light');
-  scores = JSON.parse(localStorage.getItem('keyflowScores') || '[]');
 } catch {
   setTheme(false);
-  get('warning').textContent = 'Could not load saved settings or scores.';
+  get('warning').textContent = 'Could not load saved settings.';
 }
+scores = readScores();
 get('charts').onload = dashboard;
 reset();
