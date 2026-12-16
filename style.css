@@ -1,177 +1,177 @@
-@font-face {
-  font-family:'Roboto Mono';
-  src:url('vendor/roboto-mono.woff2') format('woff2');
-  font-weight:100 700;
-  font-display:swap
+@font-face{
+	font-family:Roboto Mono;
+	src:url(vendor/roboto-mono.woff2);
+	font-weight:100 700;
+	font-display:swap
 }
 
-:root {
-  --bg:#323437; --panel:#2c2e31; --key:#414346;
-  --ink:#d1d0c5; --dim:#a1a2a4; --idle:#85878a;
-  --accent:#e2b714; --bad:#ff707c; --line:#45474a
+:root{
+	--bg:#323437;--panel:#2c2e31;--key:#414346;
+	--ink:#d1d0c5;--dim:#a1a2a4;--idle:#85878a;
+	--accent:#e2b714;--bad:#ff707c;--line:#45474a
 }
 
-.light {
-  --bg:#f5f2e9; --panel:#eae6da; --key:#dcd8cc;
-  --ink:#353432; --dim:#65635c; --idle:#7b786f;
-  --accent:#926300; --bad:#b42d42; --line:#dcd8cc
+.light{
+	--bg:#f5f2e9;--panel:#eae6da;--key:#dcd8cc;
+	--ink:#353432;--dim:#65635c;--idle:#7b786f;
+	--accent:#926300;--bad:#b42d42;--line:#dcd8cc
 }
 
-* { box-sizing:border-box }
+*{box-sizing:border-box}
 
-body {
-  background:var(--bg);
-  color:var(--ink);
-  font:14px/1.5 'Roboto Mono',Consolas,monospace;
-  width:min(1040px,90%);
-  margin:auto;
-  padding:34px 0
+body{
+	background:var(--bg);
+	color:var(--ink);
+	font:14px/1.5 Roboto Mono,Consolas,monospace;
+	width:min(1040px,90%);
+	margin:auto;
+	padding:34px 0
 }
 
-header, strong, nav, nav div, button, aside, footer, .stats {
-  display:flex;
-  align-items:center
+header,strong,nav,nav div,button,aside,footer,.stats{
+	display:flex;
+	align-items:center
 }
 
-svg {
-  width:18px;
-  fill:none;
-  stroke:currentColor;
-  stroke-width:2;
-  stroke-linecap:round;
-  stroke-linejoin:round
+svg{
+	width:18px;
+	fill:none;
+	stroke:currentColor;
+	stroke-width:2;
+	stroke-linecap:round;
+	stroke-linejoin:round
 }
 
-strong { gap:12px; font-size:30px; font-weight:600; letter-spacing:-2px }
-strong svg { width:38px; color:var(--accent); stroke-width:3 }
-h1 {
-  color:var(--dim);
-  font:inherit;
-  border-left:2px solid var(--line);
-  padding-left:20px;
-  margin:0 0 0 20px
+strong{gap:12px;font-size:30px;font-weight:600;letter-spacing:-2px}
+strong svg{width:38px;stroke-width:3}
+h1{
+	font:inherit;
+	border-left:2px solid var(--line);
+	padding-left:20px;
+	margin:0 0 0 20px
 }
-#theme { margin-left:auto; padding-right:0 }
+#theme{margin-left:auto;padding-right:0}
 
-button, summary { cursor:pointer; color:var(--dim) }
-button {
-  background:none;
-  border:0;
-  border-radius:7px;
-  gap:7px;
-  padding:10px 14px;
-  font:inherit
+h1,button,summary,.stats,footer,small,p,details{color:var(--dim)}
+button,summary{cursor:pointer}
+button{
+	background:none;
+	border:0;
+	border-radius:7px;
+	gap:7px;
+	padding:10px 14px;
+	font:inherit
 }
-button:where(:enabled):hover, summary:hover { color:var(--ink) }
-button[aria-pressed=true], #clock, #practice:enabled { color:var(--accent) }
-button:disabled { opacity:.65; cursor:default }
-:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+button:where(:enabled):hover,summary:hover,.right,b{color:var(--ink)}
+strong svg,button[aria-pressed=true],#clock,#practice:enabled{color:var(--accent)}
+button:disabled{opacity:.65;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-nav {
-  width:fit-content;
-  margin:44px auto 60px;
-  background:var(--panel);
-  border-radius:9px;
-  padding:3px 6px
+nav{
+	width:fit-content;
+	margin:44px auto 60px;
+	background:var(--panel);
+	border-radius:9px;
+	padding:3px 6px
 }
-#modes::before {
-  content:'';
-  width:3px;
-  height:20px;
-  border-radius:2px;
-  margin:0 10px;
-  background:var(--line)
-}
-
-.stats { gap:32px; color:var(--dim) }
-b { font-size:23px; color:var(--ink); font-weight:500 }
-
-#area, #result {
-  margin:20px 0 28px;
-  font-size:clamp(20px,3vw,30px);
-  line-height:1.55
+#modes::before{
+	content:'';
+	width:3px;
+	height:20px;
+	border-radius:2px;
+	margin:0 10px;
+	background:var(--line)
 }
 
-#area {
-  position:relative;
-  color:var(--idle);
-  height:4.65em;
-  overflow:hidden
+.stats{gap:32px}
+b{font-size:23px}
+
+#area,#result{
+	margin:20px 0 28px;
+	font-size:clamp(20px,3vw,30px);
+	line-height:1.55
 }
 
-input, canvas { width:100%; height:100% }
-input { position:absolute; inset:0; opacity:0; cursor:text; font-size:16px }
-#passage span { display:inline-block; white-space:pre }
-em { font-style:normal }
-.right { color:var(--ink) }
-.wrong { color:var(--bad); text-decoration:underline }
-#area:focus-within .cursor { box-shadow:inset 2px 0 var(--accent) }
-#result { font-size:21px; min-height:5em; text-wrap:balance }
-#warning:empty, #result:empty { display:none }
-
-footer, aside { justify-content:space-between; gap:14px }
-footer { color:var(--dim); margin-bottom:54px }
-#restart { padding-right:0 }
-kbd {
-  background:var(--dim);
-  color:var(--bg);
-  padding:1px 6px;
-  border-radius:4px;
-  font:12px 'Roboto Mono',monospace
+#area{
+	position:relative;
+	color:var(--idle);
+	height:4.65em;
+	overflow:hidden
 }
 
-aside {
-  border-block:1px solid var(--line);
-  padding:22px 0
-}
-#practice { background:var(--panel) }
-h2 { font-size:17px; margin:0 0 6px; font-weight:500 }
-small, p, details { color:var(--dim); font-size:13px }
-aside p { margin:0 }
-section {
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:6%;
-  margin-top:28px
-}
-article { min-width:0 }
-#plot { height:135px; margin:14px 0 }
-#history { max-height:150px; overflow:auto; line-height:2 }
-#keyboard { margin-top:18px; text-align:center }
-#keyboard div { display:flex; justify-content:center }
-#keyboard span {
-  background:var(--key);
-  border-radius:5px;
-  margin:2px;
-  width:9%;
-  line-height:32px
-}
-#keyboard span:only-child { width:52% }
+input,canvas{width:100%;height:100%}
+input{position:absolute;inset:0;opacity:0;cursor:text;font-size:16px}
+#passage span{display:inline-block;white-space:pre}
+em{font-style:normal}
+.wrong{color:var(--bad);text-decoration:underline}
+#area:focus-within .cursor{box-shadow:inset 2px 0 var(--accent)}
+#result{font-size:21px;min-height:5em;text-wrap:balance}
+#warning:empty,#result:empty{display:none}
 
-@media (max-width:800px) {
-  #area { color:var(--dim) }
+footer,aside{justify-content:space-between;gap:14px}
+footer{margin-bottom:54px}
+#restart{padding-right:0}
+kbd{
+	background:var(--dim);
+	color:var(--bg);
+	padding:1px 6px;
+	border-radius:4px;
+	font:12px Roboto Mono,monospace
 }
 
-@media (max-width:760px) {
-  body { padding:22px 0 }
-  section { grid-template-columns:1fr; gap:30px }
-  button { padding:10px }
-  nav { margin:36px auto 46px }
-  footer { margin-bottom:36px }
-  #practice { flex-shrink:0 }
+aside{
+	border-block:1px solid var(--line);
+	padding:22px 0
+}
+#practice{background:var(--panel)}
+b,h2{font-weight:500}
+h2{font-size:17px;margin:0 0 6px}
+small,p,details{font-size:13px}
+aside p{margin:0}
+section{
+	display:grid;
+	grid-template-columns:1fr 1fr;
+	gap:6%;
+	margin-top:28px
+}
+article{min-width:0}
+#plot{height:135px;margin:14px 0}
+#history{max-height:150px;overflow:auto;line-height:2}
+#keyboard{margin-top:18px;text-align:center}
+#keyboard div{display:flex;justify-content:center}
+#keyboard span{
+	background:var(--key);
+	border-radius:5px;
+	margin:2px;
+	width:9%;
+	line-height:32px
+}
+#keyboard span:only-child{width:52%}
+
+@media(max-width:800px){
+	#area{color:var(--dim)}
 }
 
-@media (max-width:560px) {
-  h1, kbd, nav svg { display:none }
-  strong { font-size:26px }
-  nav { font-size:13px; padding:2px 4px; width:100% }
-  nav div { justify-content:space-evenly; flex:1 }
-  nav button { padding:11px 6px }
-  #modes::before { margin:0 4px }
-  .stats { gap:18px; font-size:12px }
-  b { font-size:19px }
-  aside { align-items:flex-start; flex-direction:column }
-  footer { font-size:13px }
-  #area { font-size:clamp(17px,5vw,22px) }
-  #result { font-size:18px }
+@media(max-width:760px){
+	body{padding:22px 0}
+	section{grid-template-columns:1fr;gap:30px}
+	button{padding:10px}
+	nav{margin:36px auto 46px}
+	footer{margin-bottom:36px}
+	#practice{flex-shrink:0}
+}
+
+@media(max-width:560px){
+	h1,kbd,nav svg{display:none}
+	strong{font-size:26px}
+	nav{font-size:13px;padding:2px 4px;width:100%}
+	nav div{justify-content:space-evenly;flex:1}
+	nav button{padding:11px 6px}
+	#modes::before{margin:0 4px}
+	.stats{gap:18px;font-size:12px}
+	b{font-size:19px}
+	aside{align-items:flex-start;flex-direction:column}
+	footer{font-size:13px}
+	#area{font-size:clamp(17px,5vw,22px)}
+	#result{font-size:18px}
 }
