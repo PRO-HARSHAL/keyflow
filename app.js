@@ -359,6 +359,9 @@ function drawChart(data) {
   const canvas = get('chart')
   const color = getComputedStyle(get('clock')).color
   if (!window.Chart) return drawOffline(canvas, data, color)
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily
+  Chart.defaults.color = getComputedStyle(get('best')).color
+  Chart.defaults.borderColor = light ? '#0001' : '#fff1'
   const series = {
     label: 'WPM', data, borderColor: color, backgroundColor: color
   }
@@ -379,7 +382,7 @@ function drawOffline(canvas, data, color) {
   const ctx = canvas.getContext('2d')
   ctx.strokeStyle = ctx.fillStyle = color
   ctx.lineWidth = 3
-  ctx.font = '18px Segoe UI'
+  ctx.font = `18px ${getComputedStyle(document.body).fontFamily}`
   ctx.textAlign = 'center'
   const peak = Math.max(1, ...data)
   data.forEach((score, i) => {
@@ -438,7 +441,7 @@ let light = false
 
 function showTheme() {
   document.body.classList.toggle('light', light)
-  theme.textContent = light ? '☾ Dark' : '☀ Light'
+  theme.textContent = light ? '☾ Dark' : '☀︎ Light'
 }
 
 theme.onclick = () => {
@@ -461,3 +464,7 @@ setupButtons('formats', 0)
 scores = readScores()
 get('charts').onload = dashboard
 reset()
+document.fonts.ready.then(() => {
+  moveCursor()
+  if (scores.length) dashboard()
+})

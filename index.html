@@ -4,20 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Keyflow | Typing trainer</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5">
   <script defer src="sentences.js"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=5"></script>
   <script async id="charts" src="vendor/chart.umd.js"></script>
 </head>
 <body>
 <header>
-  <strong><i>⌨</i> keyflow</strong>
+  <strong>
+    <svg viewBox="0 0 36 24" width="36" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="33" height="21" rx="5"/>
+      <path d="M7 8h1m6 0h1m6 0h1m6 0h1M7 16h1m5 0h10m5 0h1"/>
+    </svg>
+    keyflow
+  </strong>
+  <h1>Typing studio</h1>
   <button id="theme"></button>
 </header>
 
-<nav>
-  <h1>Typing studio</h1>
-  <div id="modes">
+<nav aria-label="Test settings">
+  <div id="formats" role="group" aria-label="Test type">
+    <button>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3 6V4h14v2M10 4v12m-3 0h6"/>
+      </svg>
+      Words
+    </button>
+    <button id="mixed">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3 5h5v5H3zM8 10q0 4-4 5M12 5h5v5h-5zM17 10q0 4-4 5"/>
+      </svg>
+      Sentences
+    </button>
+  </div>
+  <div id="modes" role="group" aria-label="Duration">
     <button>15s</button>
     <button>30s</button>
     <button>60s</button>
@@ -25,11 +45,6 @@
 </nav>
 
 <main>
-  <div id="formats" role="group" aria-label="Test type">
-    <button>Words</button>
-    <button id="mixed">Sentences</button>
-  </div>
-
   <div class="stats">
     <div><b id="clock"></b> sec</div>
     <div><b id="speed"></b> wpm</div>
@@ -46,7 +61,12 @@
 
   <footer>
     <span id="hint"></span>
-    <button id="restart">↻ Restart <kbd>Esc</kbd></button>
+    <button id="restart">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3 3v5h5M3 8a7 7 0 1 1 1 6"/>
+      </svg>
+      Restart <kbd>Esc</kbd>
+    </button>
   </footer>
 </main>
 

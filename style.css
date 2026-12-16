@@ -1,157 +1,177 @@
+@font-face {
+  font-family:'Roboto Mono';
+  src:url('vendor/roboto-mono.woff2') format('woff2');
+  font-weight:100 700;
+  font-display:swap
+}
+
 :root {
-  --bg:#0d1422; --panel:#162033; --key:#233148;
-  --ink:#edf5fc; --dim:#99a9ba; --accent:#72e4cd;
-  --good:#52dba3; --bad:#ff7886; --line:1px solid #ffffff16
+  --bg:#323437; --panel:#2c2e31; --key:#414346;
+  --ink:#d1d0c5; --dim:#a1a2a4; --idle:#85878a;
+  --accent:#e2b714; --bad:#ff707c; --line:#45474a
 }
 
 .light {
-  --bg:#eef5f4; --panel:#fff; --key:#e4f1ee;
-  --ink:#172438; --dim:#59677d; --accent:#00675b;
-  --good:#007449; --bad:#c52143; --line:1px solid #15213021
+  --bg:#f5f2e9; --panel:#eae6da; --key:#dcd8cc;
+  --ink:#353432; --dim:#65635c; --idle:#7b786f;
+  --accent:#926300; --bad:#b42d42; --line:#dcd8cc
 }
 
 * { box-sizing:border-box }
 
 body {
-  background:var(--bg)
-    radial-gradient(ellipse at top right,var(--key),transparent 55%);
-  color:var(--ink);
-  font:16px 'Segoe UI',sans-serif;
-  width:min(1040px,94%);
-  margin:auto;
-  padding:36px 0 28px
-}
-
-header, nav, aside, footer, .stats {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px
-}
-
-header {
-  border-bottom:var(--line);
-  padding-bottom:18px;
-  margin-bottom:24px
-}
-
-strong { font-size:26px; letter-spacing:-1px }
-h1 { font-size:clamp(26px,5vw,44px); letter-spacing:-.055em; margin:0 0 16px }
-h2 { margin:0 0 6px; font-size:19px }
-i, em { font-style:normal }
-i, #clock, summary, button:hover { color:var(--accent) }
-footer, small, details, p, .stats, #formats {
-  color:var(--dim);
-  font-size:14px
-}
-
-button, #modes, kbd {
-  background:var(--key);
-  color:var(--ink);
-  font:inherit;
-  border:0;
-  border-radius:9px
-}
-
-button, summary { cursor:pointer }
-button { padding:9px 15px }
-button:disabled { opacity:.55; cursor:default }
-button[aria-pressed=true], #practice:enabled {
-  background:var(--accent);
-  color:var(--bg)
-}
-:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
-kbd { border:1px solid var(--dim); padding:1px 4px; font-size:12px }
-#modes, #formats, #keyboard div { display:flex }
-#formats { gap:6px; margin-bottom:18px }
-
-main, article, aside {
-  background:var(--panel);
-  border:var(--line);
-  border-radius:20px;
-  box-shadow:0 8px 25px #0001
-}
-
-main, article { padding:clamp(14px,3vw,30px); min-width:0 }
-aside { margin-top:16px; padding:17px 22px; border-radius:16px; gap:12px }
-aside p { margin:0 }
-.stats { gap:5% }
-
-.stats div {
-  flex:1;
-  text-align:center;
-  padding:10px clamp(7px,2vw,18px);
   background:var(--bg);
-  border:var(--line);
-  border-radius:12px
+  color:var(--ink);
+  font:14px/1.5 'Roboto Mono',Consolas,monospace;
+  width:min(1040px,90%);
+  margin:auto;
+  padding:34px 0
 }
 
-b { font-size:28px; color:var(--ink); font-variant-numeric:tabular-nums }
+header, strong, nav, nav div, button, aside, footer, .stats {
+  display:flex;
+  align-items:center
+}
+
+svg {
+  width:18px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round
+}
+
+strong { gap:12px; font-size:30px; font-weight:600; letter-spacing:-2px }
+strong svg { width:38px; color:var(--accent); stroke-width:3 }
+h1 {
+  color:var(--dim);
+  font:inherit;
+  border-left:2px solid var(--line);
+  padding-left:20px;
+  margin:0 0 0 20px
+}
+#theme { margin-left:auto; padding-right:0 }
+
+button, summary { cursor:pointer; color:var(--dim) }
+button {
+  background:none;
+  border:0;
+  border-radius:7px;
+  gap:7px;
+  padding:10px 14px;
+  font:inherit
+}
+button:where(:enabled):hover, summary:hover { color:var(--ink) }
+button[aria-pressed=true], #clock, #practice:enabled { color:var(--accent) }
+button:disabled { opacity:.65; cursor:default }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+
+nav {
+  width:fit-content;
+  margin:44px auto 60px;
+  background:var(--panel);
+  border-radius:9px;
+  padding:3px 6px
+}
+#modes::before {
+  content:'';
+  width:3px;
+  height:20px;
+  border-radius:2px;
+  margin:0 10px;
+  background:var(--line)
+}
+
+.stats { gap:32px; color:var(--dim) }
+b { font-size:23px; color:var(--ink); font-weight:500 }
 
 #area, #result {
-  margin:25px 0;
-  font:clamp(19px,3vw,28px)/1.65 Consolas,monospace
+  margin:20px 0 28px;
+  font-size:clamp(20px,3vw,30px);
+  line-height:1.55
 }
 
 #area {
   position:relative;
-  color:var(--dim);
-  height:4.95em;
-  overflow:hidden;
-  padding:0 10px
+  color:var(--idle);
+  height:4.65em;
+  overflow:hidden
 }
 
 input, canvas { width:100%; height:100% }
 input { position:absolute; inset:0; opacity:0; cursor:text; font-size:16px }
 #passage span { display:inline-block; white-space:pre }
-.right { color:var(--good) }
-.wrong { color:var(--bad); background:#ff556627; text-decoration:underline }
+em { font-style:normal }
+.right { color:var(--ink) }
+.wrong { color:var(--bad); text-decoration:underline }
 #area:focus-within .cursor { box-shadow:inset 2px 0 var(--accent) }
+#result { font-size:21px; min-height:5em; text-wrap:balance }
+#warning:empty, #result:empty { display:none }
 
-#result {
-  font-size:21px;
-  min-height:5em;
-  padding:12px 18px;
-  background:var(--bg);
-  border-left:3px solid var(--accent);
-  border-radius:0 12px 12px 0
+footer, aside { justify-content:space-between; gap:14px }
+footer { color:var(--dim); margin-bottom:54px }
+#restart { padding-right:0 }
+kbd {
+  background:var(--dim);
+  color:var(--bg);
+  padding:1px 6px;
+  border-radius:4px;
+  font:12px 'Roboto Mono',monospace
 }
 
-#warning:empty, #result:empty { display:none }
-footer { border-top:1px solid var(--key); padding-top:16px }
-
+aside {
+  border-block:1px solid var(--line);
+  padding:22px 0
+}
+#practice { background:var(--panel) }
+h2 { font-size:17px; margin:0 0 6px; font-weight:500 }
+small, p, details { color:var(--dim); font-size:13px }
+aside p { margin:0 }
 section {
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:18px;
-  margin-top:18px
+  gap:6%;
+  margin-top:28px
 }
-#plot { height:135px; margin:12px 0 }
+article { min-width:0 }
+#plot { height:135px; margin:14px 0 }
 #history { max-height:150px; overflow:auto; line-height:2 }
-#keyboard { margin-top:24px; text-align:center }
-#keyboard div { justify-content:center }
-
+#keyboard { margin-top:18px; text-align:center }
+#keyboard div { display:flex; justify-content:center }
 #keyboard span {
   background:var(--key);
   border-radius:5px;
   margin:2px;
   width:9%;
-  font:15px/34px Consolas,monospace
+  line-height:32px
 }
-
 #keyboard span:only-child { width:52% }
 
-@media (max-width:760px) {
-  section { grid-template-columns:1fr }
-  button { padding:8px }
-  kbd { display:none }
-  .stats { font-size:12px }
-  b { font-size:22px }
-  #restart { white-space:nowrap }
+@media (max-width:800px) {
+  #area { color:var(--dim) }
 }
 
-@media (max-width:520px) {
-  nav, aside { align-items:flex-start; flex-direction:column }
-  nav { margin-bottom:12px }
-  h1 { margin-bottom:0 }
+@media (max-width:760px) {
+  body { padding:22px 0 }
+  section { grid-template-columns:1fr; gap:30px }
+  button { padding:10px }
+  nav { margin:36px auto 46px }
+  footer { margin-bottom:36px }
+  #practice { flex-shrink:0 }
+}
+
+@media (max-width:560px) {
+  h1, kbd, nav svg { display:none }
+  strong { font-size:26px }
+  nav { font-size:13px; padding:2px 4px; width:100% }
+  nav div { justify-content:space-evenly; flex:1 }
+  nav button { padding:11px 6px }
+  #modes::before { margin:0 4px }
+  .stats { gap:18px; font-size:12px }
+  b { font-size:19px }
+  aside { align-items:flex-start; flex-direction:column }
+  footer { font-size:13px }
+  #area { font-size:clamp(17px,5vw,22px) }
+  #result { font-size:18px }
 }
